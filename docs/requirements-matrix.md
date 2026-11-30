@@ -6,6 +6,7 @@
 | Диспетчер назначает электромонтёра | assigneeUserId | PATCH /api/cable-tickets/{id}/assignee | Критерий 2 |
 | Электромонтёр переводит в работу | status (New → InProgress) | PATCH /api/cable-tickets/{id}/status | Критерий 3 |
 | Электромонтёр закрывает заявку | status (InProgress → Closed) | PATCH /api/cable-tickets/{id}/status | Критерий 3 |
+| Система хранит историю статусов | TicketStatusHistory | GET /api/cable-tickets/{id}/history | — |
 | Диспетчер видит все заявки | CableTicket (список) | GET /api/cable-tickets | — |
 | Электромонтёр видит только свои | assigneeUserId (фильтр) | GET /api/cable-tickets?assigneeUserId=8 | — |
 | Справочник участков только чтение | NetworkSite | GET /api/network-sites | — |

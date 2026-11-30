@@ -1,23 +1,21 @@
-БарсГрупп — лабораторные работы
+# БарсГрупп — лабораторные работы по разработке информационных систем
 
 Студент: Чудновская Яна Владимировна  
 Группа: ТРИС-3-23  
 Курс: 4
 
-Тема
+## Тема проекта
 
 Учет состояния сети с прогнозированием потенциальных проблем 
 (подсистема «Управление техническим обслуживанием» АО «Казахтелеком»)
 Подходящая тема из списка №14. Повреждение кабеля
-
-
 
 ## Стек
 
 - Vue 3
 - ASP.NET Core
 - PostgreSQL
-Структура репозитория
+
 ## Лабораторные работы и материалы
 
 | № | Тема | Материалы |
@@ -32,8 +30,10 @@
 | 8 | REST API заявок | [Отчёт](docs/reports/lab-08.md) |
 | 9 | PostgreSQL и SQL | [Отчёт](docs/reports/lab-09.md) |
 | 10 | EF Core и PostgreSQL | [Отчёт](docs/reports/lab-10.md) |
+| 11 | Вход и права доступа | [Отчёт](docs/reports/lab-11.md), [матрица ролей](docs/role-matrix.md) |
+| 12 | Сквозная сборка Vue + API + PostgreSQL | [Отчёт](docs/reports/lab-12.md), [приёмочная проверка](docs/acceptance-check.md), [известные ограничения](docs/known-defects.md) |
 
-ЛР6–10 содержат исходники и отчёты с фактическими результатами проверок. В отчёте ЛР6 пояснено, почему mock не отображает HTTP-трафик в Network.
+ЛР0 посвящена настройке репозитория и не входит в основные 13 работ. ЛР1 представлена [техническим заданием](docs/lab-01-requirements.md) и [заявкой на тему](docs/project-proposal.md). Отчёты по ЛР2–12 приведены в таблице. В ЛР11 описаны вход, права ролей и история статусов; в отчёте ЛР12 указаны результаты проверок и пункты, которые нужно показать вручную.
 
 ## Лабораторная работа 2. Архитектура и модель данных
 
@@ -47,7 +47,7 @@
 
 Клиент на Vue 3 + Vite лежит в папке `frontend/`.
 
-Открыть в браузере: http://localhost:5173).
+Открыть в браузере: http://localhost:5173/.
 
 ## Лабораторная работа 4. Vue: компоненты и маршруты
 - **Главная:** `http://localhost:5173/`
@@ -82,29 +82,80 @@ npm run dev
 
 Реальный API используется по умолчанию. Для автономного показа мока явно установите `VITE_USE_MOCK=true` в `frontend/.env.local`.
 
-## Лабораторные работы 7–10. ASP.NET Core и PostgreSQL
+## Лабораторные работы 7–12. ASP.NET Core, роли и сквозная сборка
 
 - API: `http://localhost:5000`
 - Swagger: `http://localhost:5000/swagger`
 - Проверка процесса: `http://localhost:5000/health` (не проверяет создание заявки)
 - Информация о приложении: `http://localhost:5000/info`
 
-После установки PostgreSQL выполните из папки `backend`:
-
-```bash
-dotnet restore
-dotnet tool restore
-dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=ris_cable;Username=postgres;Password=YOUR_PASSWORD" --project .
-dotnet ef database update
-psql -d ris_cable -f ../db/seed.sql
-dotnet run
-```
-
-После установки обновите базу обеими миграциями (`InitialCreate` и `IssueFixes`). SQL-схема, тестовые данные и запросы находятся в `db/`. `db/schema.sql` пересоздаёт учебные таблицы и удаляет прежние данные; для сохранения базы используйте EF migrations.
+Подробный запуск, миграции, настройка секрета и сквозная проверка приведены в разделе ЛР12 ниже. Все EF-миграции применяются командой `dotnet ef database update`, затем демо-данные загружаются из `db/seed.sql`. Не запускайте `db/schema.sql` поверх нужных данных: скрипт удаляет учебные таблицы перед пересозданием. Для обновления существующей базы используйте EF migrations.
 
 Postman-коллекция: [cable-tickets.postman_collection.json](docs/api-collection/cable-tickets.postman_collection.json).
 
 
-### Авторизация и роли
+## Лабораторная работа 11. Вход и права доступа
 
-Вход использует cookie с хешем пароля ASP.NET Core Identity. Демо-учётные записи: `dispatcher.demo` и `electrician.demo`, пароль `Demo123!`. Матрица доступов описана в [docs/role-matrix.md](docs/role-matrix.md). Frontend отправляет cookie с каждым запросом; для разработки разрешён CORS origin `http://localhost:5173`. Для мока явно установите `VITE_USE_MOCK=true` в `frontend/.env.local`.
+Для аутентификации используется один механизм: cookie ASP.NET Core. Сервер хранит только хеши паролей, созданные `PasswordHasher` из ASP.NET Identity. Идентификатор и роль берутся из claims cookie.
+
+- **Диспетчер:** просматривает все заявки, создаёт их и назначает электромонтёра; может отменить новую заявку.
+- **Электромонтёр:** видит только назначенные ему заявки; переводит свою заявку в `InProgress`, закрывает её из `InProgress` или отменяет из `New`.
+- **Гость:** запросы к защищённым ресурсам получают `401`. Вошедший пользователь без нужного права получает `403`.
+
+Начальное состояние и дальнейшие переходы сохраняются в `ticket_status_history`. Историю заявки могут читать диспетчер и назначенный электромонтёр через `GET /api/cable-tickets/{id}/history`.
+
+Демо-учётные записи для локальной базы: `dispatcher.demo` и `electrician.demo`; учебный пароль — `Demo123!`. Не используйте его за пределами лабораторного стенда. Полная матрица: [docs/role-matrix.md](docs/role-matrix.md).
+
+Описание заявки показывается обычной интерполяцией Vue (`{{ item.description }}`), а не `v-html`, поэтому пользовательский HTML не исполняется.
+
+## Лабораторная работа 12. Сквозная сборка
+
+### Требования
+
+- Node.js 22.18+ (или 24.12+), .NET 10, PostgreSQL 18.
+- Backend: `http://localhost:5000`; Swagger: `http://localhost:5000/swagger`.
+- Vue: `http://localhost:5173`.
+- CORS разрешает origin `http://localhost:5173` с cookie credentials.
+
+### Подготовка и запуск
+
+1. Запустите PostgreSQL и создайте базу `ris_cable` (например, `createdb -h localhost -p 5432 -U postgres ris_cable`).
+2. В `backend/` восстановите .NET инструменты и пакеты, затем задайте строку подключения через User Secrets. Подставьте локальные учётные данные PostgreSQL:
+
+   ```bash
+   dotnet restore
+   dotnet tool restore
+   dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=ris_cable;Username=postgres;Password=ВАШ_ЛОКАЛЬНЫЙ_ПАРОЛЬ" --project .
+   dotnet ef database update
+   psql -d ris_cable -f ../db/seed.sql
+   dotnet run
+   ```
+
+3. Во втором терминале установите и запустите frontend:
+
+   ```bash
+   cd frontend
+   npm ci
+   cp .env.example .env.local
+   npm run dev
+   ```
+
+   В `frontend/.env.local` оставьте `VITE_USE_MOCK=false`. При изменении адреса API обновите `VITE_API_BASE_URL`; CORS origin настраивается в backend.
+
+### Приёмочный сценарий
+
+1. Войдите как `dispatcher.demo`, создайте заявку через Vue и назначьте `electrician.demo`.
+2. Запишите `id` из ответа `POST` со статусом 201; тот же `id` и номер должны быть в таблице UI и SQL.
+3. Выйдите, войдите как `electrician.demo` и переведите свою заявку в `InProgress`.
+4. В PostgreSQL выполните запрос, подставив `id` из ответа:
+
+   ```sql
+   SELECT id, number, title, status, assignee_user_id, created_at
+   FROM cable_tickets
+   WHERE id = <ID_ИЗ_POST>;
+   ```
+
+5. Перезапустите API и убедитесь, что та же заявка доступна через GET и в UI.
+6. Проверьте ограничения ролей: гость при POST получает 401; электромонтёр не создаёт заявку и не меняет чужую (403); диспетчер не переводит заявку в работу (403).
+
+Подробная таблица «критерий — действие — UI — HTTP — SQL» находится в [docs/acceptance-check.md](docs/acceptance-check.md). Запросы с ожидаемыми кодами ответов — в [Postman-коллекции](docs/api-collection/cable-tickets.postman_collection.json). Ограничения стенда перечислены в [docs/known-defects.md](docs/known-defects.md).

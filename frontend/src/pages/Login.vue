@@ -1,4 +1,5 @@
 <script setup>
+defineOptions({ name: 'LoginPage' })
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { login } from '../api/tickets.js'

@@ -23,6 +23,15 @@ public sealed class CableTicketsController(ICableTicketService service) : Contro
         return Ok(ticket);
     }
 
+    [HttpGet("{id:int}/history")]
+    public async Task<IActionResult> GetHistory(int id)
+    {
+        var ticket = await service.GetAsync(id);
+        if (ticket is null) return Problem(statusCode: 404, title: "Заявка не найдена.");
+        if (!Dispatcher && ticket.AssigneeUserId != UserId) return Forbid();
+        return Ok(await service.GetHistoryAsync(id));
+    }
+
     [HttpGet("/api/network-sites")]
     public async Task<IActionResult> Sites() => Ok(await service.GetSitesAsync());
 

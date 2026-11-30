@@ -15,6 +15,34 @@
   ],
   "item": [
     {
+      "name": "Гость не может создать заявку (401)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/cable-tickets",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Проверка гостевого доступа\",\n  \"siteId\": 1,\n  \"description\": \"Гость не должен создать заявку.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Войти диспетчером",
       "request": {
         "method": "POST",
@@ -29,25 +57,18 @@
           "raw": "{\n  \"login\": \"dispatcher.demo\",\n  \"password\": \"Demo123!\"\n}"
         },
         "url": "{{baseUrl}}/api/auth/login"
-      }
+      },
+      "event": []
     },
     {
-      "name": "Создать заявку (201)",
+      "name": "Диспетчер создаёт заявку (201)",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
               "if (pm.response.code === 201) { pm.collectionVariables.set('ticketId', pm.response.json().id); }"
             ]
           }
@@ -69,6 +90,34 @@
       }
     },
     {
+      "name": "Диспетчер не переводит заявку в работу (403)",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"InProgress\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Список заявок",
       "request": {
         "method": "GET",
@@ -80,6 +129,13 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}"
+      }
+    },
+    {
+      "name": "История статусов заявки",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}/history"
       }
     },
     {
@@ -100,7 +156,53 @@
       }
     },
     {
-      "name": "Перевести в работу (200)",
+      "name": "Войти электромонтёром",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"electrician.demo\",\n  \"password\": \"Demo123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": []
+    },
+    {
+      "name": "Электромонтёр не создаёт заявку (403)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/cable-tickets",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Запрет создания\",\n  \"siteId\": 1,\n  \"description\": \"Исполнитель не создаёт заявки.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Электромонтёр начинает свою заявку (200)",
       "request": {
         "method": "PATCH",
         "header": [
@@ -128,6 +230,34 @@
       ]
     },
     {
+      "name": "Электромонтёр не меняет чужую заявку (403)",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/cable-tickets/1/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Cancelled\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Список — пустой результат",
       "request": {
         "method": "GET",
@@ -135,7 +265,7 @@
       }
     },
     {
-      "name": "Создание — ошибка валидации (400)",
+      "name": "Войти диспетчером для проверки 400",
       "request": {
         "method": "POST",
         "header": [
@@ -146,9 +276,26 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"title\":\"x\",\"siteId\":1,\"description\":\"short\"}"
+          "raw": "{\n  \"login\": \"dispatcher.demo\",\n  \"password\": \"Demo123!\"\n}"
         },
-        "url": "{{baseUrl}}/api/cable-tickets"
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Валидация входных данных (400)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/cable-tickets",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"x\",\n  \"siteId\": 1,\n  \"description\": \"short\"\n}"
+        }
       },
       "event": [
         {
@@ -163,7 +310,7 @@
       ]
     },
     {
-      "name": "Заявка не найдена (404)",
+      "name": "Несуществующая заявка (404)",
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/cable-tickets/999999"
@@ -181,9 +328,9 @@
       ]
     },
     {
-      "name": "Запрещённый переход New → Closed (409)",
+      "name": "Войти электромонтёром для проверки 409",
       "request": {
-        "method": "PATCH",
+        "method": "POST",
         "header": [
           {
             "key": "Content-Type",
@@ -192,9 +339,26 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"status\":\"Closed\"}"
+          "raw": "{\n  \"login\": \"electrician.demo\",\n  \"password\": \"Demo123!\"\n}"
         },
-        "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}/status"
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Недопустимый переход InProgress → Cancelled (409)",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}/status",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"Cancelled\"\n}"
+        }
       },
       "event": [
         {
@@ -203,6 +367,52 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Войти диспетчером для XSS-пробы",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"dispatcher.demo\",\n  \"password\": \"Demo123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "XSS-строка для проверки безопасного UI (201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Проверка безопасного вывода\",\n  \"siteId\": 1,\n  \"description\": \"<script>alert(1)</script>\"\n}"
+        },
+        "url": "{{baseUrl}}/api/cable-tickets"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code === 201) { pm.collectionVariables.set('xssTicketId', pm.response.json().id); }"
             ]
           }
         }

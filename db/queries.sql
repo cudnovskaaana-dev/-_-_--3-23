@@ -13,5 +13,5 @@ ORDER BY t.id;
 SELECT status, count(*) AS ticket_count FROM cable_tickets GROUP BY status ORDER BY status;
 
 -- CHECK отвергает неизвестное состояние (ожидается ошибка ограничения).
-INSERT INTO cable_tickets (number, title, description, status, site_id, created_by_user_id)
-VALUES ('КБ-999', 'Проверка ограничения', 'Тест допустимых статусов.', 'Unknown', 1, 1);
+INSERT INTO cable_tickets (title, description, status, site_id, created_by_user_id)
+VALUES ('Проверка ограничения', 'Тест допустимых статусов.', 'Unknown', 1, 1);

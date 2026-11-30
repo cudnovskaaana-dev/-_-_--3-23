@@ -11,4 +11,5 @@ public sealed class CableTicket
     public int CreatedByUserId { get; set; } = 1;
     public int? AssigneeUserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public List<TicketStatusHistory> StatusHistory { get; set; } = [];
 }

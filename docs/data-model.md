@@ -37,6 +37,17 @@
 | login | string | | логин |
 | role | string | | Dispatcher / Electrician |
 
+### TicketStatusHistory — история статусов
+
+| Поле | Тип | Ключ | Описание |
+|---|---|---|---|
+| id | int | PK | идентификатор события |
+| ticketId | int | FK → CableTicket.id | заявка |
+| fromStatus | string, NULL | | предыдущее состояние; для создания пустое |
+| toStatus | string | | новое состояние |
+| changedByUserId | int | FK → User.id | кто выполнил переход |
+| changedAt | timestamptz | | время события |
+
 ## 3. ER-диаграмма
 
 ```mermaid
@@ -44,6 +55,8 @@ erDiagram
     NetworkSite ||--o{ CableTicket : "один участок — много заявок"
     User ||--o{ CableTicket : "один пользователь создаёт много заявок"
     User ||--o{ CableTicket : "один электромонтёр назначен на много заявок"
+    CableTicket ||--o{ TicketStatusHistory : "история переходов"
+    User ||--o{ TicketStatusHistory : "автор события"
 
     NetworkSite {
         int id PK
@@ -63,6 +76,14 @@ erDiagram
         int siteId FK
         int createdByUserId FK
         int assigneeUserId FK
+    }
+    TicketStatusHistory {
+        int id PK
+        int ticketId FK
+        string fromStatus
+        string toStatus
+        int changedByUserId FK
+        datetime changedAt
     }
 ```
 

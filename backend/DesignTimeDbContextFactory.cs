@@ -8,8 +8,10 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<App
 {
     public AppDbContext CreateDbContext(string[] args)
     {
+        var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Default")
+            ?? "Host=localhost;Database=ris_cable;Username=postgres;Password=design-time-only";
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql("Host=localhost;Database=ris_cable;Username=postgres;Password=design-time-only")
+            .UseNpgsql(connection)
             .Options;
         return new AppDbContext(options);
     }
