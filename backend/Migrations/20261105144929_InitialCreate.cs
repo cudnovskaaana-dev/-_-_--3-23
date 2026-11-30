@@ -71,13 +71,13 @@ namespace backend.Migrations
                         column: x => x.created_by_user_id,
                         principalTable: "app_users",
                         principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_cable_tickets_network_sites_site_id",
                         column: x => x.site_id,
                         principalTable: "network_sites",
                         principalColumn: "id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(

@@ -1,12 +1,212 @@
 {
-  "info": { "name": "Казахтелеком — заявки на повреждение кабеля", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
-  "variable": [{ "key": "baseUrl", "value": "http://localhost:5000" }, { "key": "ticketId", "value": "1" }],
+  "info": {
+    "name": "Казахтелеком — заявки на повреждение кабеля",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "ticketId",
+      "value": "1"
+    }
+  ],
   "item": [
-    { "name": "Создать заявку", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('ticketId', pm.response.json().id); }"] } }], "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"title\": \"Обрыв кабеля на участке Астана\",\n  \"siteId\": 1,\n  \"description\": \"Потеряна связь после земляных работ.\"\n}" }, "url": "{{baseUrl}}/api/cable-tickets" } },
-    { "name": "Список заявок", "request": { "method": "GET", "url": "{{baseUrl}}/api/cable-tickets" } },
-    { "name": "Одна заявка", "request": { "method": "GET", "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}" } },
-    { "name": "Назначить электромонтёра", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"assigneeUserId\": 2\n}" }, "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}/assignee" } },
-    { "name": "Перевести в работу", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"InProgress\"\n}" }, "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}/status" } },
-    { "name": "Список — пустой результат", "request": { "method": "GET", "url": "{{baseUrl}}/api/cable-tickets?siteId=9999" } }
+    {
+      "name": "Войти диспетчером",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"dispatcher.demo\",\n  \"password\": \"Demo123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Создать заявку (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) { pm.collectionVariables.set('ticketId', pm.response.json().id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Обрыв кабеля на участке Астана\",\n  \"siteId\": 1,\n  \"description\": \"Потеряна связь после земляных работ.\"\n}"
+        },
+        "url": "{{baseUrl}}/api/cable-tickets"
+      }
+    },
+    {
+      "name": "Список заявок",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/cable-tickets"
+      }
+    },
+    {
+      "name": "Одна заявка",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}"
+      }
+    },
+    {
+      "name": "Назначить электромонтёра",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assigneeUserId\": 2\n}"
+        },
+        "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}/assignee"
+      }
+    },
+    {
+      "name": "Перевести в работу (200)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"InProgress\"\n}"
+        },
+        "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Список — пустой результат",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/cable-tickets?siteId=9999"
+      }
+    },
+    {
+      "name": "Создание — ошибка валидации (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"x\",\"siteId\":1,\"description\":\"short\"}"
+        },
+        "url": "{{baseUrl}}/api/cable-tickets"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Заявка не найдена (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/cable-tickets/999999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Запрещённый переход New → Closed (409)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"Closed\"}"
+        },
+        "url": "{{baseUrl}}/api/cable-tickets/{{ticketId}}/status"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ]
+    }
   ]
 }

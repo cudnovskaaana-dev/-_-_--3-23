@@ -1,21 +1,9 @@
-<template>
-  <main>
-    <h2>Вход</h2>
-    <form class="form" @submit.prevent>
-      <label for="login">Логин</label>
-      <input id="login" name="login" type="text" autofocus />
-
-      <label for="password">Пароль</label>
-      <input id="password" name="password" type="password" />
-
-      <button type="submit">Войти</button>
-    </form>
-  </main>
-</template>
-
-<style scoped>
-.form { display: flex; flex-direction: column; gap: 6px; max-width: 480px; }
-.form label { margin-top: 8px; font-weight: 600; }
-.form input { padding: 8px; border: 1px solid #aaa; border-radius: 6px; }
-.form button { margin-top: 12px; padding: 10px; background: #2a6df4; color: white; border: none; border-radius: 6px; cursor: pointer; }
-</style>
+<script setup>
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { login } from '../api/tickets.js'
+const router=useRouter(), username=ref(''), password=ref(''), error=ref(''), busy=ref(false)
+async function submit(){error.value='';busy.value=true;try{const r=await login(username.value,password.value);if(!r.ok){error.value='Неверный логин или пароль.';return}await router.push('/')}catch{error.value='Нет связи с API.'}finally{busy.value=false}}
+</script>
+<template><main><h2>Вход</h2><form class="form" @submit.prevent="submit"><label for="login">Логин</label><input id="login" v-model="username" autocomplete="username" required><label for="password">Пароль</label><input id="password" v-model="password" type="password" autocomplete="current-password" required><p v-if="error" role="alert">{{error}}</p><button :disabled="busy">{{busy?'Входим…':'Войти'}}</button></form></main></template>
+<style scoped>.form{display:flex;flex-direction:column;gap:8px;max-width:420px}.form input{padding:9px}.form button{margin-top:8px;padding:10px}</style>

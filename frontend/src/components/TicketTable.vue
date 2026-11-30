@@ -1,32 +1,7 @@
 <script setup>
-defineProps({
-  items: { type: Array, required: true }
-})
+const props=defineProps({items:{type:Array,required:true},role:{type:String,default:''},electricians:{type:Array,default:()=>[]}})
+const emit=defineEmits(['assign','status'])
+const labels={New:'Новая',InProgress:'В работе',Closed:'Закрыта',Cancelled:'Отменена'}
 </script>
-
-<template>
-  <table class="tickets">
-    <thead>
-      <tr>
-        <th>Номер</th>
-        <th>Участок</th>
-        <th>Тема</th>
-        <th>Статус</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="item in items" :key="item.id">
-        <td>{{ item.number }}</td>
-        <td>{{ item.siteId }}</td>
-        <td>{{ item.title }}</td>
-        <td>{{ item.status }}</td>
-      </tr>
-    </tbody>
-  </table>
-</template>
-
-<style scoped>
-.tickets { width: 100%; border-collapse: collapse; }
-.tickets th, .tickets td { border: 1px solid #ccc; padding: 8px; text-align: left; }
-.tickets th { background: #f5f5f5; }
-</style>
+<template><table class="tickets"><thead><tr><th>Номер</th><th>Участок</th><th>Тема</th><th>Статус</th><th v-if="role">Действия</th></tr></thead><tbody><tr v-for="item in items" :key="item.id"><td>{{item.number}}</td><td>{{item.siteName}}</td><td>{{item.title}}</td><td>{{labels[item.status]||item.status}}</td><td v-if="role==='Dispatcher'"><select :value="item.assigneeUserId||''" @change="emit('assign',item,$event.target.value)"><option value="" disabled>Не назначен</option><option v-for="person in electricians" :key="person.id" :value="person.id">{{person.login}}</option></select><button v-if="item.status==='New'" :disabled="!item.assigneeUserId" @click="emit('status',item,'InProgress')">Начать</button><button v-if="item.status==='InProgress'" @click="emit('status',item,'Closed')">Завершить</button><button v-if="item.status==='New'" @click="emit('status',item,'Cancelled')">Отменить</button></td><td v-else-if="role==='Electrician'"><button v-if="item.status==='New'" :disabled="!item.assigneeUserId" @click="emit('status',item,'InProgress')">Начать</button><button v-else-if="item.status==='InProgress'" @click="emit('status',item,'Closed')">Завершить</button></td></tr></tbody></table></template>
+<style scoped>.tickets{width:100%;border-collapse:collapse}.tickets th,.tickets td{border:1px solid #ccc;padding:8px;text-align:left}.tickets th{background:#f5f5f5}button{margin-left:6px}</style>

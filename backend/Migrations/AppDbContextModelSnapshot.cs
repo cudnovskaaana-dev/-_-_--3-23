@@ -33,12 +33,22 @@ namespace backend.Migrations
 
                     b.Property<string>("Login")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
                         .HasColumnName("login");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasDefaultValue("")
+                        .HasColumnName("password_hash");
 
                     b.Property<string>("Role")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
                         .HasColumnName("role");
 
                     b.HasKey("Id");
@@ -66,6 +76,7 @@ namespace backend.Migrations
                         .HasColumnName("assignee_user_id");
 
                     b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
@@ -82,9 +93,10 @@ namespace backend.Migrations
 
                     b.Property<string>("Number")
                         .IsRequired()
-                        .HasMaxLength(20)
+                        .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("character varying(20)")
-                        .HasColumnName("number");
+                        .HasColumnName("number")
+                        .HasComputedColumnSql("'КБ-' || (100 + id)::text", true);
 
                     b.Property<int>("SiteId")
                         .HasColumnType("integer")
@@ -108,18 +120,20 @@ namespace backend.Migrations
 
                     b.HasIndex("CreatedByUserId");
 
+                    b.HasIndex("Number")
+                        .IsUnique();
+
                     b.HasIndex("SiteId");
 
                     b.HasIndex("Status");
 
-                    b.HasIndex("Number")
-                        .IsUnique();
-
                     b.ToTable("cable_tickets", null, t =>
                         {
-                            t.HasCheckConstraint("cable_tickets_status_check", "status IN ('New', 'InProgress', 'Closed', 'Cancelled')");
-                            t.HasCheckConstraint("cable_tickets_title_length_check", "char_length(title) BETWEEN 5 AND 80");
                             t.HasCheckConstraint("cable_tickets_description_length_check", "char_length(description) BETWEEN 10 AND 500");
+
+                            t.HasCheckConstraint("cable_tickets_status_check", "status IN ('New', 'InProgress', 'Closed', 'Cancelled')");
+
+                            t.HasCheckConstraint("cable_tickets_title_length_check", "char_length(title) BETWEEN 5 AND 80");
                         });
                 });
 
@@ -134,7 +148,8 @@ namespace backend.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
                         .HasColumnName("name");
 
                     b.HasKey("Id");
@@ -149,18 +164,19 @@ namespace backend.Migrations
                 {
                     b.HasOne("backend.Models.AppUser", null)
                         .WithMany()
-                        .HasForeignKey("AssigneeUserId");
+                        .HasForeignKey("AssigneeUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("backend.Models.AppUser", null)
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("backend.Models.NetworkSite", null)
                         .WithMany()
                         .HasForeignKey("SiteId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

@@ -1,11 +1,11 @@
 using backend.Dtos;
-using backend.Models;
 namespace backend.Services;
 public interface ICableTicketService
 {
-    Task<List<CableTicket>> GetAllAsync(int? siteId = null, int? assigneeUserId = null);
-    Task<CableTicket?> GetAsync(int id);
-    Task<CableTicket> CreateAsync(CreateCableTicketRequest request);
-    Task<CableTicket?> AssignAsync(int id, int userId);
-    Task<(CableTicket? Ticket, string? Error)> ChangeStatusAsync(int id, string status);
+    Task<List<TicketResponse>> GetAllAsync(int? siteId = null, int? assigneeUserId = null, int? currentUserId = null, bool dispatcher = false);
+    Task<TicketResponse?> GetAsync(int id);
+    Task<ServiceResult<TicketResponse>> CreateAsync(CreateCableTicketRequest request, int userId);
+    Task<ServiceResult<TicketResponse>> AssignAsync(int id, int userId);
+    Task<ServiceResult<TicketResponse>> ChangeStatusAsync(int id, string status, int? currentUserId = null, bool dispatcher = false);
+    Task<List<SiteResponse>> GetSitesAsync();
 }

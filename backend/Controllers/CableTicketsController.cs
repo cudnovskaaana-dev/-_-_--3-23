@@ -1,27 +1,63 @@
 using backend.Dtos;
 using backend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 namespace backend.Controllers;
-[ApiController, Route("api/cable-tickets")]
+
+[ApiController, Authorize, Route("api/cable-tickets")]
 public sealed class CableTicketsController(ICableTicketService service) : ControllerBase
 {
-    [HttpGet] public async Task<IActionResult> GetAll([FromQuery] int? siteId, [FromQuery] int? assigneeUserId) => Ok(await service.GetAllAsync(siteId, assigneeUserId));
-    [HttpGet("{id:int}")] public async Task<IActionResult> Get(int id) => await service.GetAsync(id) is { } item ? Ok(item) : NotFound(new { error = $"Заявка {id} не найдена." });
-    [HttpPost] public async Task<IActionResult> Create(CreateCableTicketRequest request)
+    private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private bool Dispatcher => User.IsInRole("Dispatcher");
+
+    [HttpGet]
+    public async Task<IActionResult> GetAll([FromQuery] int? siteId, [FromQuery] int? assigneeUserId) => Ok(await service.GetAllAsync(siteId, assigneeUserId, UserId, Dispatcher));
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Get(int id)
     {
-        try { var item = await service.CreateAsync(request); return CreatedAtAction(nameof(Get), new { id = item.Id }, item); }
-        catch (ArgumentException ex) { return BadRequest(new { error = ex.Message }); }
+        var ticket = await service.GetAsync(id);
+        if (ticket is null) return Problem(statusCode: 404, title: "Заявка не найдена.");
+        if (!Dispatcher && ticket.AssigneeUserId != UserId) return Forbid();
+        return Ok(ticket);
     }
-    [HttpPatch("{id:int}/assignee")] public async Task<IActionResult> Assign(int id, AssignCableTicketRequest request)
+
+    [HttpGet("/api/network-sites")]
+    public async Task<IActionResult> Sites() => Ok(await service.GetSitesAsync());
+
+    [HttpPost, Authorize(Roles = "Dispatcher")]
+    public async Task<IActionResult> Create(CreateCableTicketRequest request)
     {
-        try { var item = await service.AssignAsync(id, request.AssigneeUserId); return item is null ? NotFound(new { error = "Заявка не найдена." }) : Ok(item); }
-        catch (ArgumentException ex) { return BadRequest(new { error = ex.Message }); }
+        var result = await service.CreateAsync(request, UserId);
+        if (result.Error != ServiceError.None) return Failure(result);
+        return CreatedAtAction(nameof(Get), new { id = result.Value!.Id }, result.Value);
     }
-    [HttpPatch("{id:int}/status")] public async Task<IActionResult> ChangeStatus(int id, ChangeCableTicketStatusRequest request)
+
+    [HttpPatch("{id:int}/assignee"), Authorize(Roles = "Dispatcher")]
+    public async Task<IActionResult> Assign(int id, AssignCableTicketRequest request)
     {
-        var (item, error) = await service.ChangeStatusAsync(id, request.Status);
-        if (item is null) return NotFound(new { error = "Заявка не найдена." });
-        if (error is not null) return error.StartsWith("Недопустимый") ? BadRequest(new { error }) : Conflict(new { error });
-        return Ok(item);
+        var result = await service.AssignAsync(id, request.AssigneeUserId);
+        return result.Error == ServiceError.None ? Ok(result.Value) : Failure(result);
+    }
+
+    [HttpPatch("{id:int}/status")]
+    public async Task<IActionResult> ChangeStatus(int id, ChangeCableTicketStatusRequest request)
+    {
+        var result = await service.ChangeStatusAsync(id, request.Status, UserId, Dispatcher);
+        return result.Error == ServiceError.None ? Ok(result.Value) : Failure(result);
+    }
+
+    private ObjectResult Failure<T>(ServiceResult<T> result)
+    {
+        var status = result.Error switch
+        {
+            ServiceError.InvalidInput => 400,
+            ServiceError.NotFound => 404,
+            ServiceError.Conflict => 409,
+            ServiceError.Forbidden => 403,
+            _ => 500
+        };
+        return Problem(statusCode: status, title: result.Message);
     }
 }

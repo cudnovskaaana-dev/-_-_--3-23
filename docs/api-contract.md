@@ -1,100 +1,38 @@
 # Контракт API
 
-Базовый адрес в разработке: http://localhost:5000
+Базовый адрес разработки: `http://localhost:5000`. Авторизация — защищённая HttpOnly cookie; клиент передаёт её с `credentials: include`.
 
-## Таблица запросов
-
-| Метод и путь | Тело | Успех | Ошибка |
+| Метод и путь | Назначение | Успех | Ошибка |
 |---|---|---|---|
-| GET /api/cable-tickets | — | 200, массив (пустой — 200 и []) | — |
-| GET /api/cable-tickets?siteId={id}&assigneeUserId={id} | — | 200, отфильтрованный массив | — |
-| GET /api/cable-tickets/{id} | — | 200, объект | 404 |
-| POST /api/cable-tickets | title, siteId, description | 201, id, number, status: New | 400 |
-| PATCH /api/cable-tickets/{id}/assignee | assigneeUserId | 200 | 404 |
-| PATCH /api/cable-tickets/{id}/status | status | 200 | 404, 409 |
+| POST /api/auth/login | Вход: login/password | 200 и cookie | 401 |
+| POST /api/auth/logout | Выход | 204 | 401 |
+| GET /api/auth/me | Текущий пользователь | 200 | 401 |
+| GET /api/network-sites | Справочник участков | 200 | 401 |
+| GET /api/cable-tickets | Список (диспетчер: все, электромонтёр: назначенные ему) | 200 | 401 |
+| GET /api/cable-tickets/{id} | Одна заявка | 200 | 401, 403, 404 |
+| POST /api/cable-tickets | Создать (диспетчер) | 201 | 400, 401, 403 |
+| PATCH /api/cable-tickets/{id}/assignee | Назначить (диспетчер) | 200 | 400, 401, 403, 404, 409 |
+| PATCH /api/cable-tickets/{id}/status | Смена статуса | 200 | 400, 401, 403, 404, 409 |
 
-- DELETE не используется. Отмена — это статус Cancelled.
-- Пути /api/cable-tickets/create нет: действие несёт метод POST.
-- Назначение и смена статуса — два разных PATCH.
+Успешный DTO заявки: `id, number, title, description, status, siteId, siteName, createdByUserId, assigneeUserId, assigneeLogin, createdAt`. Номер вычисляется PostgreSQL из id. Ошибки возвращаются в формате ProblemDetails: `type,title,status,detail`.
 
-## Примеры JSON
+Переходы: New → InProgress (только при назначенном электромонтёре), New → Cancelled, InProgress → Closed. Исполнитель видит и меняет статус только своих заявок. Диспетчер создаёт и назначает заявки.
 
-### Создание заявки
 
-POST /api/cable-tickets
-
-```json
-{
-  "title": "Обрыв кабеля на участке Астана-Центр",
-  "siteId": 3,
-  "description": "После грозы нет сигнала, повреждение на магистрали"
-}
-```
-
-Ответ 201:
+Пример DTO в ответе 201 (дата и отображаемые названия связей присутствуют):
 
 ```json
 {
   "id": 17,
-  "number": "КБ-104",
+  "number": "КБ-117",
   "title": "Обрыв кабеля на участке Астана-Центр",
-  "description": "После грозы нет сигнала, повреждение на магистрали",
+  "description": "После земляных работ пропал сигнал на линии.",
   "status": "New",
-  "siteId": 3,
-  "createdByUserId": 5,
-  "assigneeUserId": null
+  "siteId": 1,
+  "siteName": "Астана-Центр",
+  "createdByUserId": 1,
+  "assigneeUserId": null,
+  "assigneeLogin": null,
+  "createdAt": "2026-11-30T10:15:00Z"
 }
-```
-
-Клиент НЕ присылает id, number, status и исполнителя —
-их определяет сервер.
-
-### Назначение электромонтёра
-
-PATCH /api/cable-tickets/17/assignee
-
-```json
-{ "assigneeUserId": 8 }
-```
-
-Ответ 200:
-
-```json
-{ "id": 17, "assigneeUserId": 8, "status": "New" }
-```
-
-### Перевод в работу / закрытие / отмена
-
-PATCH /api/cable-tickets/17/status
-
-```json
-{ "status": "InProgress" }
-```
-
-Ответ 200:
-
-```json
-{ "id": 17, "status": "InProgress" }
-```
-
-Допустимые значения status: New, InProgress, Closed, Cancelled.
-
-### Ошибки
-
-400 — прислали ерунду:
-
-```json
-{ "error": "title must be 5–80 characters" }
-```
-
-404 — заявки с таким id нет:
-
-```json
-{ "error": "cable ticket 999 not found" }
-```
-
-409 — нельзя так по правилам:
-
-```json
-{ "error": "cannot close ticket in status New" }
 ```

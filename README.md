@@ -80,7 +80,7 @@ npm ci
 npm run dev
 ```
 
-По умолчанию используется mock. Для подключения backend задайте `VITE_USE_MOCK=false` в `frontend/.env` и перезапустите Vite.
+Реальный API используется по умолчанию. Для автономного показа мока явно установите `VITE_USE_MOCK=true` в `frontend/.env.local`.
 
 ## Лабораторные работы 7–10. ASP.NET Core и PostgreSQL
 
@@ -94,12 +94,17 @@ npm run dev
 ```bash
 dotnet restore
 dotnet tool restore
-dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=ris_cable;Username=postgres;Password=YOUR_PASSWORD"
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=ris_cable;Username=postgres;Password=YOUR_PASSWORD" --project .
 dotnet ef database update
 psql -d ris_cable -f ../db/seed.sql
 dotnet run
 ```
 
-Пароль задаётся локально. В репозитории уже есть миграция `InitialCreate`; создавать её заново не нужно. SQL-схема, тестовые данные и запросы находятся в `db/`.
+После установки обновите базу обеими миграциями (`InitialCreate` и `IssueFixes`). SQL-схема, тестовые данные и запросы находятся в `db/`. `db/schema.sql` пересоздаёт учебные таблицы и удаляет прежние данные; для сохранения базы используйте EF migrations.
 
 Postman-коллекция: [cable-tickets.postman_collection.json](docs/api-collection/cable-tickets.postman_collection.json).
+
+
+### Авторизация и роли
+
+Вход использует cookie с хешем пароля ASP.NET Core Identity. Демо-учётные записи: `dispatcher.demo` и `electrician.demo`, пароль `Demo123!`. Матрица доступов описана в [docs/role-matrix.md](docs/role-matrix.md). Frontend отправляет cookie с каждым запросом; для разработки разрешён CORS origin `http://localhost:5173`. Для мока явно установите `VITE_USE_MOCK=true` в `frontend/.env.local`.

@@ -1,25 +1,8 @@
-using backend.Data;
-using backend.Services;
-using Microsoft.EntityFrameworkCore;
-
-var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-var connection = builder.Configuration.GetConnectionString("Default") ?? "Host=localhost;Port=5432;Database=ris_cable;Username=postgres;Password=CHANGE_ME";
-builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connection));
-builder.Services.AddScoped<ICableTicketService, CableTicketService>();
-var app = builder.Build();
-if (app.Environment.IsDevelopment()) { app.UseSwagger(); app.UseSwaggerUI(); }
-app.UseExceptionHandler(handler => handler.Run(async context =>
-{
-    var error = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
-    var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("UnhandledErrors");
-    logger.LogError(error, "Необработанная ошибка запроса {Method} {Path}", context.Request.Method, context.Request.Path);
-    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-    await context.Response.WriteAsJsonAsync(new { error = "Внутренняя ошибка сервера." });
-}));
-app.MapGet("/health", () => Results.Text("Healthy"));
-app.MapGet("/info", (IHostEnvironment env) => Results.Ok(new { application = "Cable maintenance API", environment = env.EnvironmentName }));
-app.MapControllers();
-app.Run();
+using System.Security.Claims; using backend.Data; using backend.Models; using backend.Dtos; using Microsoft.AspNetCore.Mvc; using backend.Services; using Microsoft.AspNetCore.Authentication; using Microsoft.AspNetCore.Authentication.Cookies; using Microsoft.AspNetCore.Identity; using Microsoft.EntityFrameworkCore; using System.Threading.RateLimiting;
+var builder=WebApplication.CreateBuilder(args); builder.Services.AddControllers(); builder.Services.AddEndpointsApiExplorer(); builder.Services.AddSwaggerGen();
+var connection=builder.Configuration.GetConnectionString("Default")??throw new InvalidOperationException("Задайте ConnectionStrings:Default через User Secrets или переменную среды."); builder.Services.AddDbContext<AppDbContext>(o=>o.UseNpgsql(connection)); builder.Services.AddScoped<ICableTicketService,CableTicketService>(); builder.Services.AddScoped<IPasswordHasher<AppUser>,PasswordHasher<AppUser>>();
+builder.Services.AddCors(o=>o.AddPolicy("frontend",p=>p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod().AllowCredentials())); builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o=>{o.Cookie.Name="ris.auth";o.Cookie.HttpOnly=true;o.Cookie.SameSite=SameSiteMode.Lax;o.Cookie.SecurePolicy=CookieSecurePolicy.SameAsRequest;o.Events.OnRedirectToLogin=c=>{c.Response.StatusCode=401;return Task.CompletedTask;};o.Events.OnRedirectToAccessDenied=c=>{c.Response.StatusCode=403;return Task.CompletedTask;};});builder.Services.AddAuthorization(o=>o.AddPolicy("Dispatcher",p=>p.RequireRole("Dispatcher")));builder.Services.AddRateLimiter(o=>o.AddPolicy("login",context=>RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _=>new FixedWindowRateLimiterOptions{PermitLimit=5,Window=TimeSpan.FromMinutes(1),QueueLimit=0,AutoReplenishment=true})));
+var app=builder.Build(); if(app.Environment.IsDevelopment()){app.UseSwagger();app.UseSwaggerUI();} app.UseExceptionHandler(handler=>handler.Run(async c=>{var error=c.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;c.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("UnhandledErrors").LogError(error,"Unhandled request {Method} {Path}",c.Request.Method,c.Request.Path);c.Response.StatusCode=500;await c.Response.WriteAsJsonAsync(new ProblemDetails{Status=500,Title="Внутренняя ошибка сервера."});})); app.UseCors("frontend");app.UseRateLimiter();app.UseAuthentication();app.UseAuthorization();
+app.MapPost("/api/auth/login",async(LoginRequest input,AppDbContext db,IPasswordHasher<AppUser> hasher,HttpContext http)=>{var u=await db.AppUsers.SingleOrDefaultAsync(x=>x.Login==input.Login);if(u is null||string.IsNullOrEmpty(u.PasswordHash)||hasher.VerifyHashedPassword(u,u.PasswordHash,input.Password)==PasswordVerificationResult.Failed)return Results.Problem(statusCode:401,title:"Неверный логин или пароль.");var claims=new[]{new Claim(ClaimTypes.NameIdentifier,u.Id.ToString()),new Claim(ClaimTypes.Name,u.Login),new Claim(ClaimTypes.Role,u.Role)};await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,new ClaimsPrincipal(new ClaimsIdentity(claims,CookieAuthenticationDefaults.AuthenticationScheme)));return Results.Ok(new{u.Id,u.Login,u.Role});}).AllowAnonymous().RequireRateLimiting("login");app.MapPost("/api/auth/logout",async(HttpContext c)=>{await c.SignOutAsync();return Results.NoContent();}).RequireAuthorization();app.MapGet("/api/auth/me",(ClaimsPrincipal u)=>Results.Ok(new{Id=u.FindFirstValue(ClaimTypes.NameIdentifier),Login=u.Identity?.Name,Role=u.FindFirstValue(ClaimTypes.Role)})).RequireAuthorization();
+app.MapGet("/api/electricians", async (AppDbContext db) => await db.AppUsers.AsNoTracking().Where(x=>x.Role=="Electrician").Select(x=>new { x.Id, x.Login }).ToListAsync()).RequireAuthorization("Dispatcher");
+app.MapGet("/health",()=>Results.Text("Healthy"));app.MapGet("/info",(IHostEnvironment e)=>Results.Ok(new{application="Cable maintenance API",environment=e.EnvironmentName}));app.MapControllers();app.Run();
